@@ -14,6 +14,11 @@ function montagneRefLevel(entry, camp) {
   return (ref && ref.measured != null) ? Number(ref.measured) : 0;
 }
 
+function montagneReferenceIds(entry) {
+  const refs = (entry && entry.references) || {};
+  return Object.values(refs).map(ref => `#${ref.receiver}`).join('/');
+}
+
 function montagneLatestVersion() {
   if (!montagneData.length) return null;
   const versions = montagneData.map(d => d.version)
@@ -59,6 +64,10 @@ const montagneErrorBarsPlugin = {
     });
   }
 };
+
+function montagnePointStyle(camp) {
+  return { c2: 'rect', c3: 'triangle', c4: 'rectRot' }[camp] || 'circle';
+}
 
 function modelColor(index) {
   const light = document.documentElement.dataset.theme === 'light';
@@ -109,7 +118,7 @@ function drawMontagneScatter(entries) {
         borderColor: color,
         pointRadius: 4,
         pointHoverRadius: 7,
-        pointStyle: camp === 'c2' ? 'rect' : (camp === 'c3' ? 'triangle' : 'circle'),
+        pointStyle: montagnePointStyle(camp),
         order: 2,
         errorBars: true,
       });
@@ -203,12 +212,13 @@ function updateMontagneNote() {
       ? Object.values(ref.campaign_labels).join(' &middot; ') : '—';
   const nCamp = ref.campaigns ? ref.campaigns.length : 0;
   const nMeas = (ref.n_measured !== undefined && ref.n_measured !== null) ? ref.n_measured : '—';
+  const refIds = montagneReferenceIds(ref);
   note.innerHTML =
     `Measurements: <b>${nCamp} campaigns</b> (${labels}), ${nMeas} points. ` +
     `Each campaign is calibrated on its own reference receiver (closest to the source: emission level unknown), so the error is zero there. ` +
     `Global indicators (mean, RMSE, scatter) are computed on the pooled calibrated points. ` +
     `Scatter points are the <b>homogeneous</b> scenario; the upper error bar reaches the <b>favourable</b>-wind scenario. ` +
-    `Display: <b>${montagneRelative ? 'relative to the reference receiver (#10/#11)' : 'absolute levels'}</b> (toggle above). ` +
+    `Display: <b>${montagneRelative ? `relative to the reference receivers (${refIds})` : 'absolute levels'}</b> (toggle above). ` +
     `Mean offset: ${offsets} dB.` +
     `<br>Download: <a href="data/montagne/measure_comparison.json" download>measure_comparison.json</a> &middot; ` +
     `<a href="data/montagne/comparisons.json" download>comparisons.json</a> &middot; ` +
@@ -253,6 +263,8 @@ function montagneOffsetCell(row) {
 function renderMontagneTable(data) {
   const el = document.getElementById('montagne-table');
   if (!el) return;
+  const refIds = [...new Set(data.flatMap(row =>
+    Object.values(row.references || {}).map(ref => ref.receiver)))].join('/');
   const rows = data.map(row => `
     <tr>
       <td style="padding:.15rem .8rem .15rem 0">${row.version}</td>
@@ -276,7 +288,7 @@ function renderMontagneTable(data) {
       <tbody>${rows}</tbody>
     </table>
     <div style="margin-top:.4rem">${montagneRelative
-      ? 'Relative mode: the reference receiver (#10/#11) is the origin, so the calibration offset is 0. Error statistics are differences, so they are identical in both modes.'
+      ? `Relative mode: the reference receivers (${refIds}) are the origin, so the calibration offset is 0. Error statistics are differences, so they are identical in both modes.`
       : 'Absolute mode: the offset is the model bias at the reference receiver.'}</div>`;
 }
 

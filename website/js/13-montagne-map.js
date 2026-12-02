@@ -15,6 +15,18 @@ const MONTAGNE_MAP_LAYERS = [
     point: true, color: '#e0245e', on: true },
 ];
 
+function montagneCampaignSymbol(camp) {
+  return { c2: '■', c3: '▲', c4: '◆' }[camp] || '●';
+}
+
+function montagneMarkerShape(camp, fill, size) {
+  const base = `width:${size}px;height:${size}px;background:${fill};border:1px solid #222`;
+  if (camp === 'c2') return base;
+  if (camp === 'c3') return `${base};clip-path:polygon(50% 0,100% 100%,0 100%)`;
+  if (camp === 'c4') return `${base};clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)`;
+  return `width:${size}px;height:${size}px;border-radius:50%;background:${fill};border:1px solid #222`;
+}
+
 function montagneErrorColor(e) {
   if (e <= -6) return '#2166ac';
   if (e <= -3) return '#4393c3';
@@ -133,9 +145,7 @@ function updateMontagneReceivers(entry) {
     const fill = montagneErrorColor(error);
     const shift = montagneRelative ? montagneRefLevel(entry, c) : 0;
     const relTag = montagneRelative ? ' (rel.)' : '';
-    const shape = (c === 'c2')
-      ? `width:${size}px;height:${size}px;background:${fill};border:1px solid #222`
-      : `width:${size}px;height:${size}px;border-radius:50%;background:${fill};border:1px solid #222`;
+    const shape = montagneMarkerShape(c, fill, size);
     const icon = L.divIcon({
       className: 'montagne-rx-marker',
       html: `<div style="${shape}"></div>`,
@@ -148,7 +158,7 @@ function updateMontagneReceivers(entry) {
   });
   if (shapes) {
     const camps = (entry.campaigns && entry.campaigns.length) ? entry.campaigns : ['c1', 'c2'];
-    shapes.innerHTML = camps.map(c => `${c === 'c2' ? '■' : '●'} ${labelOf(c)}`).join(' &middot; ');
+    shapes.innerHTML = camps.map(c => `${montagneCampaignSymbol(c)} ${labelOf(c)}`).join(' &middot; ');
   }
   if (legend) legend.style.display = '';
 }

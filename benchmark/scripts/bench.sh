@@ -26,6 +26,19 @@ cd "$REPO_ROOT"
 INPUT_DIR="benchmark/input"
 WEBSITE_DIR="website"
 
+# Campaign ids come from benchmark/config/benchmark.json so a new measurement
+# campaign only needs its raw data and config entry to be picked up here.
+montagne_campaigns() {
+    python3 - <<'PY'
+import json
+from pathlib import Path
+config = json.loads(Path("benchmark/config/benchmark.json").read_text())
+print(" ".join(config["models"]["montagne"]["campaigns"]))
+PY
+}
+
+MONTAGNE_CAMPAIGNS=()
+
 case "$DATASET" in
     clisson)
         OUTPUT_DIR="benchmark/output"
@@ -44,6 +57,7 @@ case "$DATASET" in
         DB4="-dtest4"
         DB5="-d test5"
         FINALIZE="montagne"
+        read -r -a MONTAGNE_CAMPAIGNS <<< "$(montagne_campaigns)"
         ;;
     *)
         echo "Usage: $0 --dataset <clisson|montagne> [--version <v> | --aggregate-only]" >&2
@@ -52,12 +66,12 @@ case "$DATASET" in
 esac
 
 if [ -n "$CAMPAIGN" ]; then
-    case "$CAMPAIGN" in
-        c1|c2|c3) ;;
-        *) echo "Campagne inconnue : $CAMPAIGN (attendu : c1, c2 ou c3)" >&2; exit 2 ;;
-    esac
     if [ "$DATASET" != "montagne" ]; then
         echo "--campaign est disponible uniquement pour le dataset montagne" >&2
+        exit 2
+    fi
+    if [[ ! " ${MONTAGNE_CAMPAIGNS[*]} " =~ " ${CAMPAIGN} " ]]; then
+        echo "Campagne inconnue : $CAMPAIGN (attendu : ${MONTAGNE_CAMPAIGNS[*]})" >&2
         exit 2
     fi
 fi
@@ -87,7 +101,7 @@ run_simulation_montagne() {
         wps_bin=$(find_wps_binary "$nm_dir") || return 1
     fi
 
-    local campaigns=(c1 c2 c3)
+    local campaigns=("${MONTAGNE_CAMPAIGNS[@]}")
     if [ -n "$CAMPAIGN" ]; then
         campaigns=("$CAMPAIGN")
     fi
@@ -286,7 +300,7 @@ copy_geojson_montagne() {
         if [ -f "$receivgeojson" ]; then
             cp "$receivgeojson" "$DATA_DIR/$version/RECEIVERS_LEVEL.geojson"
         fi
-        for camp in c1 c2; do
+        for camp in "${MONTAGNE_CAMPAIGNS[@]}"; do
             local campgeojson="$version_dir/RECEIVERS_LEVEL_${camp}.geojson"
             if [ -f "$campgeojson" ]; then
                 cp "$campgeojson" "$DATA_DIR/$version/RECEIVERS_LEVEL_${camp}.geojson"

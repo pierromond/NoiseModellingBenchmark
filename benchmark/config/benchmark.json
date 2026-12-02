@@ -119,8 +119,8 @@
           "date": "05_08_2026",
           "referenceReceiver": 10,
           "exec": {
-            "confTemperature": 23.4,
-            "confHumidity": 55
+            "confTemperature": 24.7,
+            "confHumidity": 47
           }
         },
         "c2": {
@@ -128,8 +128,8 @@
           "date": "07_10_2026",
           "referenceReceiver": 11,
           "exec": {
-            "confTemperature": 18.8,
-            "confHumidity": 79
+            "confTemperature": 19.8,
+            "confHumidity": 80
           }
         },
         "c3": {
@@ -137,8 +137,17 @@
           "date": "04_11_2026",
           "referenceReceiver": 22,
           "exec": {
-            "confTemperature": 10,
-            "confHumidity": 65
+            "confTemperature": 8.8,
+            "confHumidity": 66
+          }
+        },
+        "c4": {
+          "label": "Campagne 4 (02/12/2026)",
+          "date": "02_12_2026",
+          "referenceReceiver": 29,
+          "exec": {
+            "confTemperature": 10.7,
+            "confHumidity": 84
           }
         }
       },

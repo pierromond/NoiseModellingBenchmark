@@ -22,6 +22,7 @@ async function applyState(data, snapshot) {
       mapModel: st.get('m_map') || null,
       layers: (st.get('m_layers') || '').split(',').filter(Boolean),
       relative: st.get('m_rel') === '1',
+      uncertainty: st.get('m_unc') === '1',
     };
     switchDataset('montagne');
     return;

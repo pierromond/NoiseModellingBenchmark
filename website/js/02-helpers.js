@@ -20,7 +20,7 @@ function readState() {
 }
 
 const CLISSON_STATE_KEYS = ['version', 'layers', 'a', 'b'];
-const MONTAGNE_STATE_KEYS = ['m_models', 'm_map', 'm_layers', 'm_rel'];
+const MONTAGNE_STATE_KEYS = ['m_models', 'm_map', 'm_layers', 'm_rel', 'm_unc'];
 const PR_STATE_KEYS = ['pr', 'pr_base', 'pr_dataset'];
 let stateSyncEnabled = false;
 

@@ -178,10 +178,11 @@ function applyMontagneState(st) {
   if (models.length) montagneSelected = models;
   if (st.mapModel && montagneData.some(d => d.version === st.mapModel)) montagneMapModel = st.mapModel;
   if (typeof st.relative === 'boolean') setMontagneRelative(st.relative);
+  if (typeof st.uncertainty === 'boolean') setMontagneShowUncertainty(st.uncertainty);
 
   const ctrl = document.getElementById('montagne-controls');
   if (ctrl) {
-    ctrl.querySelectorAll('.map-btn').forEach(btn => {
+    ctrl.querySelectorAll('.map-btn[data-version]').forEach(btn => {
       const on = montagneSelected.includes(btn.dataset.version);
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on);

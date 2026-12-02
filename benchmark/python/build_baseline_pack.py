@@ -19,7 +19,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-KEEP_PROPERTIES = ("IDRECEIVER", "LAEQ", "laeq", "PERIOD", "campagne")
+KEEP_PROPERTIES = ("IDRECEIVER", "LAEQ", "laeq", "PERIOD", "campagne", "u_abs_db")
 
 
 def compact(src: Path, dest: Path) -> bool:

@@ -7,6 +7,8 @@ let pendingMontagne = null;
 // Display mode shared by the scatter plot and the map: absolute levels, or
 // levels relative to each campaign's own reference receiver.
 let montagneRelative = false;
+// Horizontal measurement-uncertainty bars (u_abs_db) on the scatter plot.
+let montagneShowUncertainty = false;
 
 function montagneRefLevel(entry, camp) {
   const refs = (entry && entry.references) || {};
@@ -35,6 +37,15 @@ function setMontagneRelative(value) {
   }
 }
 
+function setMontagneShowUncertainty(value) {
+  montagneShowUncertainty = !!value;
+  const btn = document.getElementById('montagne-uncertainty-mode');
+  if (btn) {
+    btn.classList.toggle('active', montagneShowUncertainty);
+    btn.setAttribute('aria-pressed', String(montagneShowUncertainty));
+  }
+}
+
 // Draws the upper (homogeneous -> favourable) error bar for every scatter point.
 const montagneErrorBarsPlugin = {
   id: 'montagneErrorBars',
@@ -58,6 +69,39 @@ const montagneErrorBarsPlugin = {
         ctx.lineTo(el.x, yFav);
         ctx.moveTo(el.x - 3, yFav);
         ctx.lineTo(el.x + 3, yFav);
+        ctx.stroke();
+      });
+      ctx.restore();
+    });
+  }
+};
+
+// Horizontal measurement-uncertainty bars: x = measured, x ± u_abs_db.
+const montagneXErrorBarsPlugin = {
+  id: 'montagneXErrorBars',
+  afterDatasetsDraw(chart) {
+    if (!montagneShowUncertainty) return;
+    const ctx = chart.ctx;
+    const xScale = chart.scales.x;
+    chart.data.datasets.forEach((ds, di) => {
+      if (!ds.xErrorBars) return;
+      const meta = chart.getDatasetMeta(di);
+      ctx.save();
+      ctx.strokeStyle = ds.borderColor || '#888';
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 1.2;
+      meta.data.forEach((el, i) => {
+        const raw = ds.data[i];
+        if (!raw || raw.u == null) return;
+        const x1 = xScale.getPixelForValue(raw.x - raw.u);
+        const x2 = xScale.getPixelForValue(raw.x + raw.u);
+        ctx.beginPath();
+        ctx.moveTo(x1, el.y);
+        ctx.lineTo(x2, el.y);
+        ctx.moveTo(x1, el.y - 3);
+        ctx.lineTo(x1, el.y + 3);
+        ctx.moveTo(x2, el.y - 3);
+        ctx.lineTo(x2, el.y + 3);
         ctx.stroke();
       });
       ctx.restore();
@@ -102,12 +146,17 @@ function drawMontagneScatter(entries) {
     const bars = entry.bars || [];
     const byCamp = {};
     (entry.scatter || []).forEach((pt, idx) => {
-      const [m, c, camp] = pt;
+      const [m, c, camp, u] = pt;
       const key = camp || 'c1';
       const shift = montagneRelative ? montagneRefLevel(entry, key) : 0;
       const bar = bars[idx];
       const yFav = (bar && bar[2] != null) ? bar[2] - shift : null;
-      (byCamp[key] = byCamp[key] || []).push({ x: m - shift, y: c - shift, yFav });
+      (byCamp[key] = byCamp[key] || []).push({
+        x: m - shift,
+        y: c - shift,
+        yFav,
+        u: u != null ? Number(u) : null,
+      });
     });
     Object.keys(byCamp).sort().forEach(camp => {
       datasets.push({
@@ -121,12 +170,17 @@ function drawMontagneScatter(entries) {
         pointStyle: montagnePointStyle(camp),
         order: 2,
         errorBars: true,
+        xErrorBars: true,
       });
     });
   });
 
   const allVals = datasets.flatMap(ds =>
-    ds.data.flatMap(p => (p.yFav != null ? [p.x, p.y, p.yFav] : [p.x, p.y])));
+    ds.data.flatMap(p => {
+      const vals = p.yFav != null ? [p.x, p.y, p.yFav] : [p.x, p.y];
+      if (montagneShowUncertainty && p.u != null) vals.push(p.x - p.u, p.x + p.u);
+      return vals;
+    }));
   const minV = Math.floor(Math.min(...allVals) / 5) * 5;
   const maxV = Math.ceil(Math.max(...allVals) / 5) * 5;
   const diagLine = [{ x: minV, y: minV }, { x: maxV, y: maxV }];
@@ -146,7 +200,7 @@ function drawMontagneScatter(entries) {
   const ctx = canvas.getContext('2d');
   montagneChart = new Chart(ctx, {
     data: { datasets },
-    plugins: [montagneErrorBarsPlugin],
+    plugins: [montagneErrorBarsPlugin, montagneXErrorBarsPlugin],
     options: {
       responsive: true,
       animation: false,
@@ -166,6 +220,9 @@ function drawMontagneScatter(entries) {
               const rel = montagneRelative ? ' (rel.)' : '';
               let text = ` ${item.dataset.label}: measured${rel} ${x} dB -> ${y} dB (delta=${(y - x).toFixed(2)} dB)`;
               const raw = item.raw || {};
+              if (raw.u != null) {
+                text += ` · measurement ±${Number(raw.u).toFixed(2)} dB`;
+              }
               if (raw.yFav != null && raw.yFav !== y) {
                 text += ` · favorable${rel} ${Number(raw.yFav).toFixed(2)} dB (${raw.yFav - y >= 0 ? '+' : ''}${(raw.yFav - y).toFixed(2)})`;
               }
@@ -318,7 +375,8 @@ function renderMontagne(data) {
     return `<button class="map-btn${on ? ' active' : ''}" data-version="${row.version}" aria-pressed="${on}">${row.version}</button>`;
   }).join('') +
     `<span class="start-hint" style="margin-left:.4rem">select one or more models</span>` +
-    `<button class="map-btn${montagneRelative ? ' active' : ''}" id="montagne-level-mode" aria-pressed="${montagneRelative}" style="margin-left:1rem">Relative to reference</button>`;
+    `<button class="map-btn${montagneRelative ? ' active' : ''}" id="montagne-level-mode" aria-pressed="${montagneRelative}" style="margin-left:1rem">Relative to reference</button>` +
+    `<button class="map-btn${montagneShowUncertainty ? ' active' : ''}" id="montagne-uncertainty-mode" aria-pressed="${montagneShowUncertainty}" style="margin-left:.5rem" title="Horizontal error bars: measurement uncertainty (u_abs_db)">Measurement uncertainty</button>`;
 
   ctrl.querySelectorAll('.map-btn[data-version]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -350,6 +408,15 @@ function renderMontagne(data) {
       if (montagneMap) updateMontagneReceivers(montagneMapEntry());
       if (typeof renderMontagneExplain === 'function') renderMontagneExplain();
       syncState({ dataset: 'montagne', m_rel: montagneRelative ? '1' : '' });
+    });
+  }
+
+  const uncBtn = document.getElementById('montagne-uncertainty-mode');
+  if (uncBtn) {
+    uncBtn.addEventListener('click', () => {
+      setMontagneShowUncertainty(!montagneShowUncertainty);
+      drawMontagneScatter(montagneEntries());
+      syncState({ dataset: 'montagne', m_unc: montagneShowUncertainty ? '1' : '' });
     });
   }
 

@@ -152,9 +152,11 @@ def load_measure_campaigns(measure_geojson: Path, measure_fallback: Path) -> dic
         if key is None or laeq is None:
             continue
         camp = props.get("campagne") or "c1"
+        uncertainty = props.get("u_abs_db")
         campaigns.setdefault(camp, {})[key] = {
             "laeq": float(laeq),
             "coords": parse_coords(feature.get("geometry")),
+            "u_abs_db": float(uncertainty) if uncertainty is not None else None,
         }
     return campaigns
 
@@ -197,7 +199,13 @@ def compare_to_measure(version: str, computed: dict, measured: dict, ref_key, re
     rmse = math.sqrt(sum(e * e for e in errors) / n)
     max_abs = max(abs(e) for e in errors)
 
-    scatter = [[round(measured[k]["laeq"], 2), round(corrected[k], 2)] for k in common]
+    scatter = []
+    for k in common:
+        point = [round(measured[k]["laeq"], 2), round(corrected[k], 2)]
+        uncertainty = measured[k].get("u_abs_db")
+        if uncertainty is not None:
+            point.append(round(float(uncertainty), 2))
+        scatter.append(point)
 
     receivers = []
     for k in common:
@@ -258,8 +266,13 @@ def compare_to_measure_global(version: str, computed: dict, measured: dict, offs
     rmse = math.sqrt(sum(e * e for e in errors) / n)
     max_abs = max(abs(e) for e in errors)
 
-    scatter = [[round(measured[k]["laeq"], 2), round(corrected[k], 2), measured[k].get("campagne")]
-               for k in common]
+    scatter = []
+    for k in common:
+        point = [round(measured[k]["laeq"], 2), round(corrected[k], 2), measured[k].get("campagne")]
+        uncertainty = measured[k].get("u_abs_db")
+        if uncertainty is not None:
+            point.append(round(float(uncertainty), 2))
+        scatter.append(point)
 
     bars = []
     for k in common:
